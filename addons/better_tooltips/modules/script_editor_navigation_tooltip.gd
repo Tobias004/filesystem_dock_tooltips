@@ -996,6 +996,8 @@ func _show_documentation_popup(
 	var trigger_rect := entry.get("trigger_rect", Rect2i()) as Rect2i
 	if not trigger_rect.has_area():
 		trigger_rect = _navigation_trigger_screen_rect(control, pointer_local)
+		entry["trigger_rect"] = trigger_rect
+		_watched_controls[control_id] = entry
 	var screen_position := control.get_screen_position() + pointer_local
 	# Live text previews are opened by the pipeline's layout-ready callback.
 	# Graphical previews retain their existing window and zoom behavior.
@@ -1005,11 +1007,13 @@ func _show_documentation_popup(
 			popup.reset_size()
 			popup.popup()
 		else:
-			_show_navigation_popup_after_layout(weakref(popup), Vector2i(screen_position))
+			_show_navigation_popup_after_layout(weakref(popup), Vector2i(screen_position), control_id)
 	if _preview_pipeline != null:
 		_preview_pipeline.register_external_text_popup(popup, combined, control)
-	# Method source and documentation are sized together in the staged opener.
-	if not has_live_text_preview:
+	# Only already-visible graphical previews are registered here. The staged
+	# opener registers text popups after layout; polling them earlier can close
+	# the still-hidden window before it has ever been shown.
+	if has_preview and not has_live_text_preview:
 		_register_navigation_popup_lifetime(popup, control_id, control, trigger_rect)
 
 # The pipeline calls this only after a live text preview's height and scroll
@@ -1079,7 +1083,7 @@ func _navigation_trigger_screen_rect(control: Control, pointer_local: Vector2) -
 func _show_navigation_popup_after_layout(
 	popup_reference: WeakRef,
 	pointer_position: Vector2i,
-	register_lifetime_control_id: int = -1
+	register_lifetime_control_id: int
 ) -> void:
 	var popup := popup_reference.get_ref() as PopupPanel if popup_reference != null else null
 	if not is_instance_valid(popup):
@@ -1126,17 +1130,18 @@ func _show_navigation_popup_after_layout(
 	# Window.popup(Rect2i) sets position and dimensions together. Setting the
 	# position first and then calling popup() allowed Godot to size the window
 	# *after* opening and visibly shift it across the hovered method row.
+	# The hover may have been cancelled or replaced while awaiting layout.
+	var entry: Dictionary = _watched_controls.get(register_lifetime_control_id, {}) as Dictionary
+	var popup_ref := entry.get("popup_reference", null) as WeakRef
+	var source_ref := entry.get("reference", null) as WeakRef
+	var source_control := source_ref.get_ref() as Control if source_ref != null else null
+	if popup.is_queued_for_deletion() or popup_ref == null or popup_ref.get_ref() != popup or not is_instance_valid(source_control):
+		return
 	popup.popup(Rect2i(Vector2i(x, y), popup_size))
-	if register_lifetime_control_id >= 0:
-		var entry: Dictionary = _watched_controls.get(register_lifetime_control_id, {}) as Dictionary
-		var popup_ref := entry.get("popup_reference", null) as WeakRef
-		var source_ref := entry.get("reference", null) as WeakRef
-		var source_control := source_ref.get_ref() as Control if source_ref != null else null
-		if popup_ref != null and popup_ref.get_ref() == popup and is_instance_valid(source_control):
-			_register_navigation_popup_lifetime(
-				popup, register_lifetime_control_id, source_control,
-				entry.get("trigger_rect", Rect2i()) as Rect2i
-			)
+	_register_navigation_popup_lifetime(
+		popup, register_lifetime_control_id, source_control,
+		entry.get("trigger_rect", Rect2i()) as Rect2i
+	)
 
 func _set_navigation_text_height(label: RichTextLabel, ceiling: float) -> void:
 	var height := float(label.get_content_height())

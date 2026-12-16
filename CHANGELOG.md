@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.2
+
+### Compatibility fixes
+
+- **Godot 4.8 Compatibility:** Fixed missing extended navigation documentation and method source previews in Godot's Filter Methods list, the Quill-IDE 3.0 outline and the Script-IDE 2.3.0 outline. The shared navigation popup lifetime monitor could close a still-hidden popup before deferred layout completed. Monitoring now starts after the popup opens, and cancelled or replaced popups cannot reopen after layout. The issue was reproduced with Godot 4.8 stable without either third-party IDE installed, so it is not specific to an IDE update.
+
 ## 3.3.1
 
 ### Fixes
