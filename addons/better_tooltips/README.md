@@ -1,6 +1,6 @@
 # Better Tooltips
 
-**Better Tooltips 3.3.1** extends Godot 4.7.2+ with richer tooltips throughout the editor.
+**Better Tooltips 3.3.2** extends Godot 4.7.2+ with richer tooltips throughout the editor.
 ( The project was originally released as **FileSystem Dock Tooltips** )
 
 It adds project documentation, visual resource previews, Markdown/text previews and contextual information directly where you are already working - without opening additional files or inspectors.
